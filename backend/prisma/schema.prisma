@@ -1,0 +1,169 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+enum PaymentMethod {
+  CREDIT_CARD
+  DEBIT_CARD
+  BANK_TRANSFER
+  CHECK
+}
+
+
+
+model User {
+  id             String    @id  // matches the ID from neon_auth.users
+  phone          String?
+  dateOfBirth    DateTime?
+  address        String?
+  city           String?
+  state          String?
+  zipCode        String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // relationships
+  policies       Policy[]
+  notifications  Notification[]
+
+  @@map("users")
+}
+
+
+enum CoverageType {
+  LIFE
+  DENTAL
+  AUTO
+  VISION
+  HEALTH
+  HOME
+}
+
+enum PremiumFrequency {
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+}
+
+enum PolicyStatus {
+  ACTIVE
+  LAPSED
+  CANCELLED
+  EXPIRED
+}
+model Policy {
+  id             String    @id @default(uuid())
+  userId         String
+  policyNumber   String    @unique()
+  policyStatus   PolicyStatus  @default(ACTIVE)
+  provider       String
+  coverageType   CoverageType
+  notes  String?
+  startDate      DateTime
+  endDate        DateTime
+  premiumAmount  Decimal
+  premiumFrequency PremiumFrequency
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // relationships
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  beneficiaries   Beneficiary[]
+  premiumPayments  PremiumPayment[]
+  coverages       Coverage[]
+  notifications   Notification[]
+  @@map("policies")
+  @@index([userId])
+}
+
+model Beneficiary {
+  id             String    @id @default(uuid())
+  policyId       String
+  name           String
+  relationship   String
+  percentage     Decimal
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // relationships
+  policy  Policy  @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@map("beneficiaries")
+  @@index([policyId])
+}
+
+model Coverage {
+  id          String   @id @default(uuid())
+  name        String
+  policyId    String
+  description String?
+  coverageAmount Decimal
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  policy  Policy  @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@map("coverages")
+  @@index([policyId])
+}
+
+
+enum PaymentStatus {
+  SUCCESS
+  FAILED
+  PENDING
+}
+
+model PremiumPayment {
+  id             String    @id @default(uuid())
+  policyId       String    
+  amount         Decimal
+  status  PaymentStatus  @default(PENDING)
+  paymentMethod  PaymentMethod?
+  paymentDate    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // relationships
+  policy  Policy  @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@map("premium_payments")
+  @@index([policyId])
+}
+enum NotificationType {
+  RENEWAL_REMINDER
+  PAYMENT_DUE
+  PAYMENT_FAILED
+  POLICY_EXPIRED
+  POLICY_LAPSED
+  GENERAL
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String    
+  policyId  String?
+  type  NotificationType
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  policy    Policy?          @relation(fields: [policyId], references: [id], onDelete: SetNull)
+
+  @@map("notifications")
+  @@index([userId])
+  @@index([policyId])
+}
+
